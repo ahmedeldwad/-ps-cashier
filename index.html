@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PlayPro POS — Ahmed Eldwad | الصالة منضبطة والدرج مكشوف</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #1a2333;
+      --border: #27344a;
+      --text: #eef3fb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); }
+    .topbar {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+      padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge {
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      color: #061018; font-weight: 800; padding: 8px 12px; border-radius: 10px;
+    }
+    .nav { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, input, select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; font-size: 14px;
+    }
+    button { cursor: pointer; font-weight: 600; transition: 0.15s; }
+    button:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: #06121d; border-color: var(--accent); }
+    button.success { background: var(--accent-2); color: #06180d; border-color: var(--accent-2); }
+    button.warn { background: var(--warn); color: #1b1102; border-color: var(--warn); }
+    button.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    button.active-tab { outline: 2px solid var(--accent); background: #1d334a; }
+    .container { max-width: 1380px; margin: 0 auto; padding: 18px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .stat-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+    }
+    .stat-label { color: var(--muted); font-size: 13px; }
+    .stat-val { font-size: 24px; font-weight: 800; margin-top: 6px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 14px; }
+    .takeaway-layout { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; align-items: start; }
+    @media (max-width: 900px) { .takeaway-layout { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .card.busy { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(56,189,248,0.25); }
+    .card.alert { border-color: var(--danger); animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.5)} 50%{box-shadow:0 0 0 8px rgba(239,68,68,0)} }
+    .card-head { display: flex; justify-content: space-between; align-items: center; }
+    .tag { font-size: 12px; padding: 3px 8px; border-radius: 999px; font-weight: 700; }
+    .tag.free { background: rgba(34,197,94,.16); color: #4ade80; }
+    .tag.busy { background: rgba(56,189,248,.16); color: #7dd3fc; }
+    .tag.mode { background: rgba(168,85,247,.18); color: #d8b4fe; }
+    .timer { font-size: 28px; font-weight: 800; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+    .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row > * { flex: 1; }
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 16px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px; }
+    th, td { border-bottom: 1px solid var(--border); padding: 10px 8px; text-align: right; }
+    th { color: var(--muted); font-weight: 700; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,.72); display: none;
+      align-items: center; justify-content: center; z-index: 50; padding: 14px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      width: 100%; max-width: 520px; max-height: 90vh; overflow: auto; padding: 18px;
+    }
+    .pin-error { color: var(--danger); font-size: 13px; margin-top: 6px; min-height: 18px; }
+    .hidden { display: none !important; }
+    .receipt {
+      display: none; background: #fff; color: #000; width: 80mm; padding: 10px;
+      font-family: Tahoma, Arial, sans-serif; font-size: 12px;
+    }
+    @media print {
+      body * { visibility: hidden; }
+      .receipt, .receipt * { visibility: visible; }
+      .receipt { display: block; position: fixed; left: 0; top: 0; width: 80mm; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">PlayPro POS</div>
+      <div>
+        <div id="shopTitleDisplay" style="font-weight:800;font-size:16px;">Ahmed Eldwad — صالة بلايستيشن</div>
+        <div style="font-size:12px;color:var(--muted);">الصالة منضبطة والدرج مكشوف • نظام كاشير أوفلاين</div>
+      </div>
+    </div>
+    <nav class="nav">
+      <button id="tab-rooms" class="active-tab" onclick="switchTab('rooms')">الأجهزة</button>
+      <button id="tab-takeaway" onclick="switchTab('takeaway')">كافيتريا / تيك أواي</button>
+      <button id="tab-shifts" onclick="switchTab('shifts')">الشيفتات والتقارير</button>
+      <button id="tab-settings" onclick="switchTab('settings')">الإعدادات والمخزون 🔒</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="stats">
+      <div class="stat-card"><div class="stat-label">أجهزة شغالة الآن</div><div id="stBusy" class="stat-val">0 / 0</div></div>
+      <div class="stat-card"><div class="stat-label">إيراد الشيفت الحالي</div><div id="stRev" class="stat-val">0 ج.م</div></div>
+      <div class="stat-card"><div class="stat-label">مصروفات الشيفت</div><div id="stExp" class="stat-val">0 ج.م</div></div>
+      <div class="stat-card"><div class="stat-label">صافي الدرج المتوقع</div><div id="stNet" class="stat-val">0 ج.م</div></div>
+    </section>
+
+    <section id="view-rooms">
+      <div id="roomsGrid" class="grid"></div>
+    </section>
+
+    <section id="view-takeaway" class="hidden">
+      <div class="takeaway-layout">
+        <div class="panel">
+          <h3 style="margin-top:0;">أصناف الكافيتريا</h3>
+          <div id="takeawayMenu" class="grid"></div>
+        </div>
+        <div class="panel">
+          <h3 style="margin-top:0;">سلة الطلب الخارجي</h3>
+          <div id="cartList"></div>
+          <hr style="border-color:var(--border);margin:12px 0;" />
+          <div class="meta" style="font-size:16px;color:var(--text);font-weight:700;">
+            <span>الإجمالي</span><span id="cartTotal">0 ج.م</span>
+          </div>
+          <div class="row" style="margin-top:12px;">
+            <button class="success" onclick="checkoutTakeaway(false)">تحصيل</button>
+            <button class="primary" onclick="printCartReceipt()">طباعة</button>
+            <button class="danger" onclick="clearCart()">تفريغ</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-shifts" class="hidden">
+      <div class="panel">
+        <h3 style="margin-top:0;">إدارة الشيفت الحالي</h3>
+        <div class="row" style="margin-bottom:12px;">
+          <input id="expTitle" placeholder="بند مصروف (مثال: كهرباء، صيانة، يومية)" />
+          <input id="expAmount" type="number" min="0" placeholder="المبلغ" />
+          <button class="warn" onclick="addExpense()">إضافة مصروف</button>
+        </div>
+        <div class="row">
+          <button class="primary" onclick="requirePin('تقفيل الشيفت وحفظه', closeShift)">تقفيل الشيفت وحفظه 🔒</button>
+          <button class="success" onclick="exportExcelXLS()">تصدير Excel منسق (.xls)</button>
+          <button onclick="requirePin('تصدير نسخة احتياطية', exportBackupJSON)">نسخة احتياطية JSON 🔒</button>
+          <button onclick="requirePin('استيراد نسخة احتياطية', () => document.getElementById('importFile').click())">استيراد نسخة JSON 🔒</button>
+          <input id="importFile" type="file" accept=".json" class="hidden" onchange="importBackupJSON(event)" />
+        </div>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0;">سجل الشيفتات السابقة</h3>
+        <table>
+          <thead><tr><th>التاريخ</th><th>اللعب</th><th>الكافيتريا</th><th>المصروفات</th><th>الصافي</th></tr></thead>
+          <tbody id="shiftsTable"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0;">آخر الفواتير</h3>
+        <table>
+          <thead><tr><th>رقم الفاتورة</th><th>النوع</th><th>الإجمالي</th><th>طباعة</th></tr></thead>
+          <tbody id="invoicesTable"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-settings" class="hidden">
+      <div class="panel">
+        <h3 style="margin-top:0;">بيانات المحل والرقم السري</h3>
+        <div class="row" style="margin-bottom:10px;">
+          <input id="cfgName" placeholder="اسم المحل" />
+          <input id="cfgPhone" placeholder="رقم التليفون" />
+          <button class="primary" onclick="saveShopInfo()">حفظ البيانات</button>
+        </div>
+        <div class="row">
+          <input id="newPinInput" type="password" inputmode="numeric" placeholder="الرقم السري الجديد (اختياري)" />
+          <button class="warn" onclick="changeAdminPin()">تغيير الرقم السري</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin-top:0;">إدارة أسعار وأسماء الأجهزة</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>اسم الجهاز</th>
+              <th>سعر الساعة (سنجل)</th>
+              <th>سعر الساعة (مالتي)</th>
+              <th>حذف</th>
+            </tr>
+          </thead>
+          <tbody id="roomsSettingsTable"></tbody>
+        </table>
+        <div class="row" style="margin-top:12px;">
+          <input id="newRoomName" placeholder="إضافة جهاز جديد (مثال: جهاز 11)" />
+          <input id="newRoomSingle" type="number" min="0" placeholder="سعر سنجل" />
+          <input id="newRoomMulti" type="number" min="0" placeholder="سعر مالتي" />
+          <button class="success" onclick="addRoom()">إضافة جهاز</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin-top:0;">إدارة الكافيتريا والمخزون</h3>
+        <div class="row">
+          <input id="newItemName" placeholder="اسم الصنف (مثال: بيبسي)" />
+          <input id="newItemPrice" type="number" min="0" placeholder="السعر" />
+          <input id="newItemStock" type="number" min="0" placeholder="الكمية بالمخزون" />
+          <button class="success" onclick="addMenuItem()">إضافة صنف</button>
+        </div>
+        <table style="margin-top:12px;">
+          <thead>
+            <tr>
+              <th>الصنف</th>
+              <th>السعر</th>
+              <th>المخزون والتحكم</th>
+              <th>حذف</th>
+            </tr>
+          </thead>
+          <tbody id="menuTable"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- مودال الرقم السري -->
+  <div id="pinModal" class="modal-bg">
+    <div class="modal" style="max-width:380px;">
+      <h3 style="margin-top:0;">🔒 مطلوب الرقم السري</h3>
+      <div id="pinModalReason" style="color:var(--muted);font-size:13px;margin-bottom:10px;"></div>
+      <input id="pinInput" type="password" inputmode="numeric" placeholder="أدخل الرقم السري" style="width:100%;text-align:center;font-size:18px;letter-spacing:4px;" onkeydown="if(event.key==='Enter') submitPin()" />
+      <div id="pinError" class="pin-error"></div>
+      <div class="row" style="margin-top:10px;">
+        <button class="primary" onclick="submitPin()">تأكيد</button>
+        <button onclick="closePinModal()">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال بدء جلسة -->
+  <div id="startModal" class="modal-bg">
+    <div class="modal">
+      <h3 id="startModalTitle">بدء جلسة</h3>
+      <div class="row" style="margin-bottom:10px;">
+        <select id="startMode">
+          <option value="single">سنجل</option>
+          <option value="multi">مالتي</option>
+        </select>
+        <select id="startDuration">
+          <option value="0">وقت مفتوح</option>
+          <option value="30">30 دقيقة</option>
+          <option value="60">ساعة (60 دقيقة)</option>
+          <option value="120">ساعتان (120 دقيقة)</option>
+        </select>
+      </div>
+      <div class="row">
+        <button class="success" onclick="confirmStartSession()">تشغيل الآن</button>
+        <button onclick="closeModal('startModal')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- مودال إدارة الجلسة -->
+  <div id="actionModal" class="modal-bg">
+    <div class="modal">
+      <h3 id="actionModalTitle">إدارة الجلسة</h3>
+      <div id="actionOrdersBox"></div>
+      <div class="row" style="margin:12px 0;">
+        <select id="roomItemSelect"></select>
+        <button class="primary" onclick="addItemToRoom()">إضافة للجهاز</button>
+      </div>
+      <div class="row" style="margin-bottom:12px;">
+        <select id="transferTargetSelect"></select>
+        <button class="warn" onclick="transferRoom()">نقل الجلسة</button>
+      </div>
+      <button onclick="closeModal('actionModal')" style="width:100%;">إغلاق</button>
+    </div>
+  </div>
+
+  <!-- مودال تحصيل -->
+  <div id="checkoutModal" class="modal-bg">
+    <div class="modal">
+      <h3>تحصيل الحساب</h3>
+      <div id="checkoutDetails" style="margin-bottom:12px;line-height:1.8;"></div>
+      <div class="row" style="margin-bottom:12px;">
+        <input id="discountInput" type="number" min="0" value="0" placeholder="خصم (ج.م)" oninput="renderCheckoutTotal()" />
+      </div>
+      <div style="font-size:20px;font-weight:800;margin-bottom:12px;">المطلوب: <span id="checkoutFinal">0</span> ج.م</div>
+      <div class="row">
+        <button class="success" onclick="confirmCheckout(true)">تأكيد وطباعة</button>
+        <button class="primary" onclick="confirmCheckout(false)">تأكيد فقط</button>
+        <button onclick="closeModal('checkoutModal')">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="receiptBox" class="receipt"></div>
+
+  <script>
+    const STORAGE_KEY = 'playpro_pos_ahmed_eldwad_v1';
+    const DEFAULT_PIN = '582654';
+    let activeRoomId = null;
+    let checkoutRoomId = null;
+    let lastTakeawayInvoice = null;
+    let pendingPinCallback = null;
+    let cart = [];
+
+    const defaultState = () => ({
+      shop: { name: 'Ahmed Eldwad — صالة بلايستيشن', phone: '01000000000' },
+      adminPin: DEFAULT_PIN,
+      rooms: Array.from({ length: 10 }, (_, i) => {
+        const num = i + 1;
+        return {
+          id: num,
+          name: `جهاز ${num}`,
+          singleRate: 30,
+          multiRate: 45,
+          session: null
+        };
+      }),
+      menu: [
+        { id: 1, name: 'بيبسي كانز', price: 20, stock: 20 },
+        { id: 2, name: 'شاي بالنعناع', price: 15, stock: 50 },
+        { id: 3, name: 'قهوة تركي', price: 25, stock: 40 },
+        { id: 4, name: 'إندومي', price: 25, stock: 25 }
+      ],
+      currentShift: { playRevenue: 0, fbRevenue: 0, expenses: [] },
+      shifts: [],
+      invoices: []
+    });
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        const base = defaultState();
+        return {
+          ...base,
+          ...parsed,
+          adminPin: parsed.adminPin ? String(parsed.adminPin) : DEFAULT_PIN,
+          shop: { ...base.shop, ...(parsed.shop || {}) },
+          currentShift: { playRevenue: 0, fbRevenue: 0, expenses: [], ...(parsed.currentShift || {}) },
+          rooms: Array.isArray(parsed.rooms) ? parsed.rooms : base.rooms,
+          menu: Array.isArray(parsed.menu) ? parsed.menu : base.menu,
+          shifts: Array.isArray(parsed.shifts) ? parsed.shifts : [],
+          invoices: Array.isArray(parsed.invoices) ? parsed.invoices : []
+        };
+      } catch {
+        return defaultState();
+      }
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function escHtml(v) {
+      return String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function requirePin(reason, callback) {
+      pendingPinCallback = callback;
+      document.getElementById('pinModalReason').textContent = `للمتابعة إلى: ${reason}`;
+      document.getElementById('pinInput').value = '';
+      document.getElementById('pinError').textContent = '';
+      document.getElementById('pinModal').classList.add('open');
+      setTimeout(() => document.getElementById('pinInput').focus(), 50);
+    }
+
+    function submitPin() {
+      const entered = document.getElementById('pinInput').value.trim();
+      if (entered === String(state.adminPin || DEFAULT_PIN)) {
+        const cb = pendingPinCallback;
+        pendingPinCallback = null;
+        closeModal('pinModal');
+        if (typeof cb === 'function') cb();
+      } else {
+        document.getElementById('pinError').textContent = 'الرقم السري غير صحيح، حاول مرة أخرى.';
+        document.getElementById('pinInput').select();
+      }
+    }
+
+    function closePinModal() {
+      pendingPinCallback = null;
+      closeModal('pinModal');
+    }
+
+    function changeAdminPin() {
+      const newPin = document.getElementById('newPinInput').value.trim();
+      if (newPin.length < 4) return alert('يجب ألا يقل الرقم السري عن 4 أرقام');
+      state.adminPin = newPin;
+      document.getElementById('newPinInput').value = '';
+      saveState();
+      alert('تم تغيير الرقم السري بنجاح');
+    }
+
+    function beep() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        osc.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 350);
+      } catch {}
+    }
+
+    function calcSessionCost(room) {
+      const s = room.session;
+      if (!s) return { minutes: 0, playCost: 0, fbCost: 0, total: 0, expired: false };
+      const now = Date.now();
+      const segments = [...(s.segments || []), { mode: s.mode, start: s.segmentStart, end: now }];
+      let playCost = 0, totalMs = 0;
+      for (const seg of segments) {
+        const ms = Math.max(0, seg.end - seg.start);
+        totalMs += ms;
+        const rate = seg.mode === 'multi' ? room.multiRate : room.singleRate;
+        playCost += (ms / 3600000) * rate;
+      }
+      const fbCost = (s.orders || []).reduce((sum, o) => sum + o.price * o.qty, 0);
+      const minutes = Math.floor(totalMs / 60000);
+      const expired = s.targetMinutes > 0 && minutes >= s.targetMinutes;
+      return { minutes, playCost: Math.round(playCost), fbCost, total: Math.round(playCost + fbCost), expired };
+    }
+
+    function fmtTime(ms) {
+      const sec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function switchTab(tab) {
+      const doSwitch = () => {
+        ['rooms', 'takeaway', 'shifts', 'settings'].forEach(t => {
+          document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+          document.getElementById('tab-' + t).classList.toggle('active-tab', t === tab);
+        });
+        renderAll();
+      };
+
+      if (tab === 'settings') {
+        requirePin('الإعدادات والمخزون', doSwitch);
+        return;
+      }
+      doSwitch();
+    }
+
+    function renderStats() {
+      const busyCount = state.rooms.filter(r => r.session).length;
+      const expTotal = state.currentShift.expenses.reduce((a, b) => a + b.amount, 0);
+      const revTotal = state.currentShift.playRevenue + state.currentShift.fbRevenue;
+      document.getElementById('stBusy').textContent = `${busyCount} / ${state.rooms.length}`;
+      document.getElementById('stRev').textContent = `${revTotal} ج.م`;
+      document.getElementById('stExp').textContent = `${expTotal} ج.م`;
+      document.getElementById('stNet').textContent = `${revTotal - expTotal} ج.م`;
+      document.getElementById('shopTitleDisplay').textContent = state.shop.name || 'Ahmed Eldwad — صالة بلايستيشن';
+    }
+
+    function renderRooms() {
+      const grid = document.getElementById('roomsGrid');
+      grid.innerHTML = state.rooms.map(r => {
+        const busy = !!r.session;
+        const info = calcSessionCost(r);
+        const elapsed = busy ? Date.now() - r.session.startTime : 0;
+        const remainText = busy && r.session.targetMinutes > 0
+          ? `متبقي: ${Math.max(0, r.session.targetMinutes - info.minutes)} د`
+          : (busy ? 'وقت مفتوح' : `سنجل ${r.singleRate} / مالتي ${r.multiRate}`);
+        return `
+          <div class="card ${busy ? 'busy' : ''} ${info.expired ? 'alert' : ''}">
+            <div class="card-head">
+              <strong>${escHtml(r.name)}</strong>
+              <span class="tag ${busy ? 'busy' : 'free'}">${busy ? 'شغال' : 'فاضي'}</span>
+            </div>
+            <div class="meta">
+              <span>${remainText}</span>
+              ${busy ? `<span class="tag mode">${r.session.mode === 'multi' ? 'مالتي' : 'سنجل'}</span>` : ''}
+            </div>
+            <div class="timer">${busy ? fmtTime(elapsed) : '00:00:00'}</div>
+            <div class="meta">
+              <span>${busy ? `سنجل ${r.singleRate} / مالتي ${r.multiRate}` : ''}</span>
+              <span>${busy ? `الحساب: ${info.total} ج.م` : ''}</span>
+            </div>
+            ${busy ? `
+              <div class="row">
+                <button onclick="toggleMode(${r.id})">تبديل ${r.session.mode === 'multi' ? 'سنجل' : 'مالتي'}</button>
+                <button onclick="openActionModal(${r.id})">طلبات / نقل</button>
+              </div>
+              <button class="success" onclick="openCheckout(${r.id})">إنهاء وتحصيل</button>
+            ` : `
+              <button class="primary" onclick="openStartModal(${r.id})">بدء جلسة</button>
+            `}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openStartModal(id) {
+      activeRoomId = id;
+      const r = state.rooms.find(x => x.id === id);
+      document.getElementById('startModalTitle').textContent = `بدء جلسة - ${r.name}`;
+      document.getElementById('startModal').classList.add('open');
+    }
+    function confirmStartSession() {
+      const r = state.rooms.find(x => x.id === activeRoomId);
+      if (!r) return;
+      const mode = document.getElementById('startMode').value;
+      const targetMinutes = Number(document.getElementById('startDuration').value);
+      const now = Date.now();
+      r.session = { startTime: now, segmentStart: now, mode, segments: [], orders: [], targetMinutes, alerted: false };
+      saveState(); closeModal('startModal'); renderAll();
+    }
+    function toggleMode(id) {
+      const r = state.rooms.find(x => x.id === id);
+      if (!r || !r.session) return;
+      const now = Date.now();
+      r.session.segments.push({ mode: r.session.mode, start: r.session.segmentStart, end: now });
+      r.session.mode = r.session.mode === 'multi' ? 'single' : 'multi';
+      r.session.segmentStart = now;
+      saveState(); renderAll();
+    }
+    function openActionModal(id) {
+      activeRoomId = id;
+      const r = state.rooms.find(x => x.id === id);
+      if (!r || !r.session) return;
+      document.getElementById('actionModalTitle').textContent = `إدارة جلسة - ${r.name}`;
+      document.getElementById('actionOrdersBox').innerHTML = (r.session.orders || []).length
+        ? r.session.orders.map(o => `<div class="meta"><span>${escHtml(o.name)} × ${o.qty}</span><span>${o.price * o.qty} ج.م</span></div>`).join('')
+        : '<div style="color:var(--muted)">لا توجد طلبات كافيتريا مسجلة</div>';
+      document.getElementById('roomItemSelect').innerHTML = state.menu.map(m => `<option value="${m.id}">${escHtml(m.name)} (${m.price} ج.م) - متاح ${m.stock}</option>`).join('');
+      const freeRooms = state.rooms.filter(x => !x.session && x.id !== id);
+      document.getElementById('transferTargetSelect').innerHTML = freeRooms.length
+        ? freeRooms.map(x => `<option value="${x.id}">${escHtml(x.name)}</option>`).join('')
+        : '<option value="">لا يوجد جهاز فاضي</option>';
+      document.getElementById('actionModal').classList.add('open');
+    }
+    function addItemToRoom() {
+      const r = state.rooms.find(x => x.id === activeRoomId);
+      if (!r || !r.session) return;
+      const menuId = Number(document.getElementById('roomItemSelect').value);
+      const item = state.menu.find(m => m.id === menuId);
+      if (!item || item.stock <= 0) return alert('الصنف غير متوفر بالمخزون');
+      item.stock -= 1;
+      const existing = r.session.orders.find(o => o.id === item.id);
+      if (existing) existing.qty += 1;
+      else r.session.orders.push({ id: item.id, name: item.name, price: item.price, qty: 1 });
+      saveState(); openActionModal(activeRoomId); renderAll();
+    }
+    function transferRoom() {
+      const targetId = Number(document.getElementById('transferTargetSelect').value);
+      if (!targetId) return;
+      const src = state.rooms.find(x => x.id === activeRoomId);
+      const dst = state.rooms.find(x => x.id === targetId);
+      if (!src || !src.session || !dst || dst.session) return;
+      dst.session = src.session;
+      src.session = null;
+      saveState(); closeModal('actionModal'); renderAll();
+    }
+
+    function openCheckout(id) {
+      checkoutRoomId = id;
+      const r = state.rooms.find(x => x.id === id);
+      if (!r || !r.session) return;
+      const info = calcSessionCost(r);
+      document.getElementById('checkoutDetails').innerHTML = `
+        <div>الجهاز: <strong>${escHtml(r.name)}</strong> (${info.minutes} دقيقة)</div>
+        <div>حساب اللعب: <strong>${info.playCost} ج.م</strong></div>
+        <div>طلبات الكافيتريا: <strong>${info.fbCost} ج.م</strong></div>
+      `;
+      document.getElementById('discountInput').value = 0;
+      renderCheckoutTotal();
+      document.getElementById('checkoutModal').classList.add('open');
+    }
+    function renderCheckoutTotal() {
+      const r = state.rooms.find(x => x.id === checkoutRoomId);
+      if (!r || !r.session) return;
+      const info = calcSessionCost(r);
+      const disc = Math.max(0, Number(document.getElementById('discountInput').value) || 0);
+      document.getElementById('checkoutFinal').textContent = Math.max(0, info.total - disc);
+    }
+    function confirmCheckout(shouldPrint) {
+      const r = state.rooms.find(x => x.id === checkoutRoomId);
+      if (!r || !r.session) return;
+      const info = calcSessionCost(r);
+      const disc = Math.max(0, Number(document.getElementById('discountInput').value) || 0);
+      const finalTotal = Math.max(0, info.total - disc);
+      const playNet = Math.max(0, info.playCost - disc);
+      state.currentShift.playRevenue += playNet;
+      state.currentShift.fbRevenue += info.fbCost;
+      const inv = {
+        id: 'INV-' + Date.now().toString().slice(-6),
+        type: r.name,
+        playCost: playNet,
+        fbCost: info.fbCost,
+        discount: disc,
+        total: finalTotal,
+        orders: r.session.orders || [],
+        date: new Date().toLocaleString('ar-EG')
+      };
+      state.invoices.unshift(inv);
+      r.session = null;
+      saveState(); closeModal('checkoutModal'); renderAll();
+      if (shouldPrint) printReceipt(inv);
+    }
+
+    function printReceipt(inv) {
+      const box = document.getElementById('receiptBox');
+      const ordersHtml = (inv.orders || []).length
+        ? inv.orders.map(o => `<div style="display:flex;justify-content:space-between;"><span>${escHtml(o.name)} × ${o.qty}</span><span>${o.price * o.qty}</span></div>`).join('')
+        : '<div>لا توجد طلبات كافيتريا</div>';
+      box.innerHTML = `
+        <div style="text-align:center;font-weight:800;font-size:15px;">${escHtml(state.shop.name)}</div>
+        <div style="text-align:center;margin-bottom:6px;">${escHtml(state.shop.phone || '')}</div>
+        <hr />
+        <div>فاتورة: <strong>${escHtml(inv.id)}</strong></div>
+        <div>النوع: ${escHtml(inv.type)}</div>
+        <div>التاريخ: ${escHtml(inv.date)}</div>
+        <hr />
+        <div>اللعب: ${inv.playCost || 0} ج.م</div>
+        <div style="margin-top:4px;"><strong>الكافيتريا:</strong></div>
+        ${ordersHtml}
+        <hr />
+        ${inv.discount ? `<div>خصم: ${inv.discount} ج.م</div>` : ''}
+        <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:800;">
+          <span>الإجمالي</span><span>${inv.total} ج.م</span>
+        </div>
+        <div style="text-align:center;margin-top:8px;">شكراً لزيارتكم</div>
+      `;
+      window.print();
+    }
+    function printInvoiceByIndex(idx) {
+      const inv = state.invoices[idx];
+      if (inv) printReceipt(inv);
+    }
+
+    function renderTakeaway() {
+      document.getElementById('takeawayMenu').innerHTML = state.menu.map(m => `
+        <div class="card">
+          <strong>${escHtml(m.name)}</strong>
+          <div class="meta"><span>${m.price} ج.م</span><span>المخزون: ${m.stock}</span></div>
+          <button class="primary" ${m.stock <= 0 ? 'disabled' : ''} onclick="addToCart(${m.id})">إضافة للسلة</button>
+        </div>
+      `).join('');
+      document.getElementById('cartList').innerHTML = cart.length
+        ? cart.map(c => `<div class="meta" style="margin:6px 0;"><span>${escHtml(c.name)} × ${c.qty}</span><span>${c.price * c.qty} ج.م</span></div>`).join('')
+        : '<div style="color:var(--muted)">السلة فارغة</div>';
+      document.getElementById('cartTotal').textContent = cart.reduce((a, b) => a + b.price * b.qty, 0) + ' ج.م';
+    }
+    function addToCart(id) {
+      const m = state.menu.find(x => x.id === id);
+      if (!m || m.stock <= 0) return;
+      const ex = cart.find(x => x.id === id);
+      if (ex && ex.qty >= m.stock) return alert('تجاوزت الكمية المتاحة');
+      if (ex) ex.qty += 1; else cart.push({ id: m.id, name: m.name, price: m.price, qty: 1 });
+      renderTakeaway();
+    }
+    function clearCart() { cart = []; renderTakeaway(); }
+    function checkoutTakeaway(shouldPrint = false) {
+      if (!cart.length) return alert('السلة فارغة');
+      let total = 0;
+      const itemsCopy = cart.map(c => ({ ...c }));
+      itemsCopy.forEach(c => {
+        const m = state.menu.find(x => x.id === c.id);
+        if (m) m.stock = Math.max(0, m.stock - c.qty);
+        total += c.price * c.qty;
+      });
+      state.currentShift.fbRevenue += total;
+      const inv = {
+        id: 'INV-' + Date.now().toString().slice(-6),
+        type: 'تيك أواي',
+        playCost: 0,
+        fbCost: total,
+        total,
+        orders: itemsCopy,
+        date: new Date().toLocaleString('ar-EG')
+      };
+      state.invoices.unshift(inv);
+      lastTakeawayInvoice = inv;
+      cart = [];
+      saveState(); renderAll();
+      if (shouldPrint) printReceipt(inv);
+      else alert(`تم التحصيل بنجاح — الإجمالي: ${total} ج.م`);
+    }
+    function printCartReceipt() {
+      if (cart.length) {
+        const total = cart.reduce((sum, c) => sum + c.price * c.qty, 0);
+        printReceipt({
+          id: 'DRAFT-' + Date.now().toString().slice(-5),
+          type: 'تيك أواي (قبل التحصيل)',
+          playCost: 0,
+          fbCost: total,
+          total,
+          orders: cart,
+          date: new Date().toLocaleString('ar-EG')
+        });
+        return;
+      }
+      if (lastTakeawayInvoice) return printReceipt(lastTakeawayInvoice);
+      alert('لا توجد سلة أو فاتورة تيك أواي لطباعتها');
+    }
+
+    function addExpense() {
+      const title = document.getElementById('expTitle').value.trim();
+      const amount = Number(document.getElementById('expAmount').value);
+      if (!title || amount <= 0) return;
+      state.currentShift.expenses.push({ title, amount });
+      document.getElementById('expTitle').value = '';
+      document.getElementById('expAmount').value = '';
+      saveState(); renderStats();
+    }
+    function closeShift() {
+      const expTotal = state.currentShift.expenses.reduce((a, b) => a + b.amount, 0);
+      const net = state.currentShift.playRevenue + state.currentShift.fbRevenue - expTotal;
+      state.shifts.unshift({ date: new Date().toLocaleString('ar-EG'), play: state.currentShift.playRevenue, fb: state.currentShift.fbRevenue, expenses: expTotal, net });
+      state.currentShift = { playRevenue: 0, fbRevenue: 0, expenses: [] };
+      saveState(); renderAll();
+      alert('تم تقفيل الشيفت وحفظه بنجاح');
+    }
+
+    function exportExcelXLS() {
+      const shiftRows = state.shifts.map(s =>
+        `<tr><td>${escHtml(s.date)}</td><td>${Number(s.play) || 0}</td><td>${Number(s.fb) || 0}</td><td>${Number(s.expenses) || 0}</td><td>${Number(s.net) || 0}</td></tr>`
+      ).join('');
+      const invRows = state.invoices.map(i =>
+        `<tr><td>${escHtml(i.id)}</td><td>${escHtml(i.type)}</td><td>${escHtml(i.date)}</td><td>${Number(i.playCost) || 0}</td><td>${Number(i.fbCost) || 0}</td><td>${Number(i.discount) || 0}</td><td>${Number(i.total) || 0}</td></tr>`
+      ).join('');
+
+      const html = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="UTF-8" /></head>
+        <body dir="rtl">
+          <h3>${escHtml(state.shop.name)} — تقرير الشيفتات</h3>
+          <table border="1" cellspacing="0" cellpadding="6">
+            <thead><tr style="background:#e2e8f0;"><th>التاريخ</th><th>اللعب</th><th>الكافيتريا</th><th>المصروفات</th><th>الصافي</th></tr></thead>
+            <tbody>${shiftRows || '<tr><td colspan="5">لا توجد شيفتات مغلقة</td></tr>'}</tbody>
+          </table>
+          <br />
+          <h3>سجل الفواتير</h3>
+          <table border="1" cellspacing="0" cellpadding="6">
+            <thead><tr style="background:#e2e8f0;"><th>رقم الفاتورة</th><th>النوع</th><th>التاريخ</th><th>اللعب</th><th>الكافيتريا</th><th>الخصم</th><th>الإجمالي</th></tr></thead>
+            <tbody>${invRows || '<tr><td colspan="7">لا توجد فواتير</td></tr>'}</tbody>
+          </table>
+        </body></html>
+      `;
+      const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `playpro-report-${new Date().toISOString().slice(0,10)}.xls`;
+      a.click();
+    }
+
+    function exportBackupJSON() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+      a.download = `playpro-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    }
+    function importBackupJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const base = defaultState();
+          state = {
+            ...base,
+            ...parsed,
+            adminPin: parsed.adminPin ? String(parsed.adminPin) : (state.adminPin || DEFAULT_PIN),
+            shop: { ...base.shop, ...(parsed.shop || {}) },
+            currentShift: { playRevenue: 0, fbRevenue: 0, expenses: [], ...(parsed.currentShift || {}) }
+          };
+          saveState(); renderAll(); alert('تم استيراد النسخة الاحتياطية بنجاح');
+        } catch { alert('ملف غير صالح'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function renderShiftsAndInvoices() {
+      document.getElementById('shiftsTable').innerHTML = state.shifts.map(s => `<tr><td>${escHtml(s.date)}</td><td>${s.play}</td><td>${s.fb}</td><td>${s.expenses}</td><td><strong>${s.net}</strong></td></tr>`).join('') || '<tr><td colspan="5">لا توجد شيفتات مغلقة</td></tr>';
+      document.getElementById('invoicesTable').innerHTML = state.invoices.slice(0, 20).map((i, idx) => `<tr><td>${escHtml(i.id)}</td><td>${escHtml(i.type)}</td><td>${i.total} ج.م</td><td><button onclick="printInvoiceByIndex(${idx})">طباعة</button></td></tr>`).join('') || '<tr><td colspan="4">لا توجد فواتير</td></tr>';
+    }
+
+    function renderSettings() {
+      document.getElementById('cfgName').value = state.shop.name;
+      document.getElementById('cfgPhone').value = state.shop.phone;
+
+      document.getElementById('roomsSettingsTable').innerHTML = state.rooms.map(r => `
+        <tr>
+          <td><input value="${escHtml(r.name)}" onchange="updateRoomField(${r.id}, 'name', this.value)" /></td>
+          <td><input type="number" min="0" value="${r.singleRate}" style="width:100px;" onchange="updateRoomField(${r.id}, 'singleRate', this.value)" /></td>
+          <td><input type="number" min="0" value="${r.multiRate}" style="width:100px;" onchange="updateRoomField(${r.id}, 'multiRate', this.value)" /></td>
+          <td><button class="danger" onclick="delRoom(${r.id})" ${r.session ? 'disabled title="أغلق الجلسة أولاً"' : ''}>حذف</button></td>
+        </tr>
+      `).join('');
+
+      document.getElementById('menuTable').innerHTML = state.menu.map(m => `
+        <tr>
+          <td>${escHtml(m.name)}</td>
+          <td>${m.price} ج.م</td>
+          <td>
+            <div class="row" style="gap:6px;align-items:center;flex-wrap:nowrap;">
+              <button onclick="adjustStock(${m.id}, -1)">-</button>
+              <input type="number" min="0" value="${m.stock}" style="width:76px;text-align:center;" onchange="setStock(${m.id}, this.value)" />
+              <button class="success" onclick="adjustStock(${m.id}, 1)">+1</button>
+              <button class="primary" onclick="restockPrompt(${m.id})">+ توريد</button>
+            </div>
+          </td>
+          <td><button class="danger" onclick="delMenu(${m.id})">حذف</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function addRoom() {
+      const name = document.getElementById('newRoomName').value.trim();
+      const singleRate = Math.max(0, Number(document.getElementById('newRoomSingle').value) || 0);
+      const multiRate = Math.max(0, Number(document.getElementById('newRoomMulti').value) || 0);
+      if (!name) return alert('اكتب اسم الجهاز');
+      const nextId = state.rooms.reduce((max, r) => Math.max(max, r.id), 0) + 1;
+      state.rooms.push({ id: nextId, name, singleRate, multiRate, session: null });
+      document.getElementById('newRoomName').value = '';
+      document.getElementById('newRoomSingle').value = '';
+      document.getElementById('newRoomMulti').value = '';
+      saveState(); renderAll();
+    }
+    function updateRoomField(id, field, value) {
+      const r = state.rooms.find(x => x.id === id);
+      if (!r) return;
+      if (field === 'name') r.name = value.trim() || r.name;
+      else r[field] = Math.max(0, Number(value) || 0);
+      saveState(); renderRooms(); renderStats();
+    }
+    function delRoom(id) {
+      const r = state.rooms.find(x => x.id === id);
+      if (!r || r.session) return alert('لا يمكن حذف جهاز شغال حالياً');
+      state.rooms = state.rooms.filter(x => x.id !== id);
+      saveState(); renderAll();
+    }
+    function saveShopInfo() {
+      state.shop.name = document.getElementById('cfgName').value.trim() || 'Ahmed Eldwad — صالة بلايستيشن';
+      state.shop.phone = document.getElementById('cfgPhone').value.trim();
+      saveState(); renderStats();
+      alert('تم حفظ بيانات المحل');
+    }
+
+    function addMenuItem() {
+      const name = document.getElementById('newItemName').value.trim();
+      const price = Math.max(0, Number(document.getElementById('newItemPrice').value) || 0);
+      const stock = Math.max(0, Number(document.getElementById('newItemStock').value) || 0);
+      if (!name) return alert('اكتب اسم الصنف');
+      const nextId = state.menu.reduce((max, m) => Math.max(max, m.id), 0) + 1;
+      state.menu.push({ id: nextId, name, price, stock });
+      document.getElementById('newItemName').value = '';
+      document.getElementById('newItemPrice').value = '';
+      document.getElementById('newItemStock').value = '';
+      saveState(); renderAll();
+    }
+    function adjustStock(id, delta) {
+      const m = state.menu.find(x => x.id === id);
+      if (!m) return;
+      m.stock = Math.max(0, m.stock + delta);
+      saveState(); renderAll();
+    }
+    function setStock(id, val) {
+      const m = state.menu.find(x => x.id === id);
+      if (!m) return;
+      m.stock = Math.max(0, Number(val) || 0);
+      saveState(); renderAll();
+    }
+    function restockPrompt(id) {
+      const m = state.menu.find(x => x.id === id);
+      if (!m) return;
+      const qty = Number(prompt(`أدخل كمية التوريد للصنف (${m.name}):`, '10'));
+      if (!qty || qty <= 0) return;
+      m.stock += qty;
+      saveState(); renderAll();
+    }
+    function delMenu(id) {
+      state.menu = state.menu.filter(x => x.id !== id);
+      saveState(); renderAll();
+    }
+
+    function checkAlerts() {
+      let changed = false;
+      for (const r of state.rooms) {
+        if (!r.session) continue;
+        const info = calcSessionCost(r);
+        if (info.expired && !r.session.alerted) {
+          r.session.alerted = true;
+          changed = true;
+          beep();
+        }
+      }
+      if (changed) saveState();
+    }
+
+    function renderAll() {
+      renderStats();
+      renderRooms();
+      renderTakeaway();
+      renderShiftsAndInvoices();
+      renderSettings();
+    }
+
+    renderAll();
+    setInterval(() => {
+      checkAlerts();
+      if (!document.getElementById('view-rooms').classList.contains('hidden')) renderRooms();
+      renderStats();
+    }, 1000);
+  </script>
+</body>
+</html>
